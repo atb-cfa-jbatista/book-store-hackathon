@@ -1,0 +1,386 @@
+openapi: 3.0.3
+info:
+  title: Book Store Hackathon API
+  version: 0.1.0-SNAPSHOT
+  description: |
+    OpenAPI specification for the Book Store Hackathon service.
+
+    This document reflects the current codebase behavior, including implementation gaps:
+    - missing request fields return HTTP 404 instead of validation errors
+    - author filtering is not implemented and currently raises a runtime error
+    - error bodies are not consistently returned by the implementation
+
+servers:
+  - url: http://localhost:8080/api
+    description: Local development server
+
+tags:
+  - name: Books
+    description: Book catalog and inventory operations
+  - name: Health
+    description: Service availability checks
+
+paths:
+  /books/health:
+    get:
+      tags:
+        - Health
+      summary: Health check
+      description: Returns HTTP 200 when the service is running.
+      operationId: healthCheck
+      responses:
+        '200':
+          description: Service is available
+
+  /books:
+    get:
+      tags:
+        - Books
+      summary: List books
+      description: |
+        Returns all books or filters them by category name.
+
+        If `category` is not supplied, the full catalog is returned.
+        If `category` does not match one of the known category names, the full catalog is returned.
+      operationId: listBooks
+      parameters:
+        - name: category
+          in: query
+          required: false
+          description: Fixed category name from the built-in catalog.
+          schema:
+            type: string
+            example: Programming
+      responses:
+        '200':
+          description: Book list returned successfully
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Book'
+              examples:
+                sample:
+                  value:
+                    - id: 507f1f77bcf86cd799439011
+                      title: Clean Code
+                      author: Robert C. Martin
+                      categoryId: 6
+                      quantity: 12
+                      description: A handbook of agile software craftsmanship
+                      language: English
+                      active: true
+                      inactiveDate: null
+                      publisher: Prentice Hall
+                      publisherDate: '2008-08-01T00:00:00.000Z'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    post:
+      tags:
+        - Books
+      summary: Create book
+      description: Creates a new book record.
+      operationId: createBook
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateBookRequest'
+            examples:
+              sample:
+                value:
+                  title: Test Driven Development
+                  author: Kent Beck
+                  categoryId: Programming
+                  quantity: 3
+                  description: A book about TDD
+                  language: English
+                  active: true
+                  inactiveDate: '1970-01-01T00:00:00.000Z'
+                  publisher: Addison-Wesley
+                  publisherDate: '2000-01-01T00:00:00.000Z'
+      responses:
+        '201':
+          description: Book created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Book'
+        '404':
+          description: Missing title in request body
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+              example:
+                type: about:blank
+                title: Not Found
+                status: 404
+                detail: Missing title
+                instance: /api/books
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    put:
+      tags:
+        - Books
+      summary: Update book inventory state
+      description: |
+        Updates quantity and active state for an existing book.
+
+        The current implementation only changes quantity, active, and inactiveDate.
+      operationId: updateBook
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateBookRequest'
+            examples:
+              sample:
+                value:
+                  id: 507f1f77bcf86cd799439011
+                  quantity: 10
+                  active: false
+      responses:
+        '201':
+          description: Book updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Book'
+        '404':
+          description: Missing id in request body
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+              example:
+                type: about:blank
+                title: Not Found
+                status: 404
+                detail: Missing id
+                instance: /api/books
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /books/single:
+    get:
+      tags:
+        - Books
+      summary: Get a single book
+      description: |
+        Finds one book by id or title.
+
+        If both `id` and `name` are supplied, the id lookup runs last.
+        If `author` is supplied, the current implementation throws a runtime exception because author filtering is not implemented.
+      operationId: getBook
+      parameters:
+        - name: id
+          in: query
+          required: false
+          description: Book identifier.
+          schema:
+            type: string
+        - name: name
+          in: query
+          required: false
+          description: Exact book title.
+          schema:
+            type: string
+        - name: author
+          in: query
+          required: false
+          description: Not implemented in the current version.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Matching book or null when no match exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NullableBook'
+              examples:
+                found:
+                  value:
+                    id: 507f1f77bcf86cd799439011
+                    title: Clean Code
+                    author: Robert C. Martin
+                    categoryId: 6
+                    quantity: 12
+                    description: A handbook of agile software craftsmanship
+                    language: English
+                    active: true
+                    inactiveDate: null
+                    publisher: Prentice Hall
+                    publisherDate: '2008-08-01T00:00:00.000Z'
+                notFound:
+                  value: null
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+components:
+  schemas:
+    Book:
+      type: object
+      required:
+        - id
+        - title
+        - author
+        - categoryId
+        - quantity
+        - description
+        - language
+        - active
+      properties:
+        id:
+          type: string
+          description: MongoDB ObjectId value serialized as a string.
+          example: 507f1f77bcf86cd799439011
+        title:
+          type: string
+          example: Clean Code
+        author:
+          type: string
+          example: Robert C. Martin
+        categoryId:
+          type: integer
+          format: int32
+          example: 6
+        quantity:
+          type: integer
+          format: int32
+          example: 12
+        description:
+          type: string
+          example: A handbook of agile software craftsmanship
+        language:
+          type: string
+          example: English
+        active:
+          type: boolean
+          example: true
+        inactiveDate:
+          type: string
+          format: date-time
+          nullable: true
+          example: null
+        publisher:
+          type: string
+          nullable: true
+          example: Prentice Hall
+        publisherDate:
+          type: string
+          format: date-time
+          nullable: true
+          example: '2008-08-01T00:00:00.000Z'
+
+    NullableBook:
+      oneOf:
+        - $ref: '#/components/schemas/Book'
+        - type: 'null'
+      description: Book when found, otherwise null.
+
+    CreateBookRequest:
+      type: object
+      required:
+        - title
+      properties:
+        title:
+          type: string
+          example: Test Driven Development
+        author:
+          type: string
+          example: Kent Beck
+        categoryId:
+          type: string
+          description: Category name, not numeric id, in the current implementation.
+          example: Programming
+        quantity:
+          type: integer
+          format: int32
+          default: 0
+          example: 3
+        description:
+          type: string
+          example: A book about TDD
+        language:
+          type: string
+          example: English
+        active:
+          type: boolean
+          default: true
+          example: true
+        inactiveDate:
+          type: string
+          format: date-time
+          nullable: true
+          example: '1970-01-01T00:00:00.000Z'
+        publisher:
+          type: string
+          example: Addison-Wesley
+        publisherDate:
+          type: string
+          format: date-time
+          nullable: true
+          example: '2000-01-01T00:00:00.000Z'
+
+    UpdateBookRequest:
+      type: object
+      required:
+        - id
+      properties:
+        id:
+          type: string
+          example: 507f1f77bcf86cd799439011
+        quantity:
+          type: integer
+          format: int32
+          default: 0
+          example: 10
+        active:
+          type: boolean
+          default: false
+          example: false
+
+    ProblemDetails:
+      type: object
+      required:
+        - type
+        - title
+        - status
+        - detail
+        - instance
+      properties:
+        type:
+          type: string
+          example: about:blank
+        title:
+          type: string
+          example: Not Found
+        status:
+          type: integer
+          format: int32
+          example: 404
+        detail:
+          type: string
+          example: Missing title
+        instance:
+          type: string
+          example: /api/books
+
+  responses:
+    InternalServerError:
+      description: Unhandled server-side failure
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+          example:
+            type: about:blank
+            title: Internal Server Error
+            status: 500
+            detail: Unexpected runtime failure
+            instance: /api/books
