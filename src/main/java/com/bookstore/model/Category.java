@@ -2,6 +2,7 @@ package com.bookstore.model;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 public class Category {
     private int id;
@@ -23,6 +24,15 @@ public class Category {
     public Category(int id, String name) {
         this.id = id;
         this.name = name;
+    }
+
+    public static Optional<Category> findByName(String name) {
+        if (name == null || name.isBlank()) {
+            return Optional.empty();
+        }
+        return STATIC_CATEGORIES.stream()
+                .filter(category -> category.getName().equalsIgnoreCase(name.trim()))
+                .findFirst();
     }
 
     public int getId() {

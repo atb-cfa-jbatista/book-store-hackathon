@@ -35,27 +35,10 @@ public class BookControllerTest {
         created.setPublisher("Addison-Wesley");
         created.setPublisherDate(publisherDate);
 
-        String categoryName = "Programming";
-
-        when(mockService.upsertBook(
-                null,
-                "Test Driven Development",
-                "Kent Beck",
-                categoryName,
-                3,
-                "A book about TDD",
-                "English",
-                true,
-                inactiveDate,
-                "Addison-Wesley",
-                publisherDate)).thenReturn(created);
-
-        BookController controller = new BookController(mockService);
-
         CreateBookDTO request = new CreateBookDTO();
         request.setTitle("Test Driven Development");
         request.setAuthor("Kent Beck");
-        request.setCategoryId(categoryName);
+        request.setCategoryId("Programming");
         request.setQuantity(3);
         request.setDescription("A book about TDD");
         request.setLanguage("English");
@@ -64,21 +47,13 @@ public class BookControllerTest {
         request.setPublisher("Addison-Wesley");
         request.setPublisherDate(publisherDate);
 
-        Response resp = controller.createBook(request);
+        when(mockService.createBook(request)).thenReturn(created);
 
-        assertEquals(201, resp.getStatus());
-        assertSame(created, resp.getEntity());
-        verify(mockService).upsertBook(
-                null,
-                "Test Driven Development",
-                "Kent Beck",
-                categoryName,
-                3,
-                "A book about TDD",
-                "English",
-                true,
-                inactiveDate,
-                "Addison-Wesley",
-                publisherDate);
+        BookController controller = new BookController(mockService);
+        Response response = controller.createBook(request);
+
+        assertEquals(201, response.getStatus());
+        assertSame(created, response.getEntity());
+        verify(mockService).createBook(request);
     }
 }

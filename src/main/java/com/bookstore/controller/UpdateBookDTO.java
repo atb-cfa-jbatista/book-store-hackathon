@@ -1,18 +1,18 @@
 package com.bookstore.controller;
 
 public class UpdateBookDTO {
-    private String Id;
+    private String id;
     private int quantity;
     private boolean active;
 
     public UpdateBookDTO() {}
 
     public String getId() {
-        return Id;
+        return id;
     }
 
     public void setId(String id) {
-        Id = id;
+        this.id = id;
     }
 
     public int getQuantity() {
